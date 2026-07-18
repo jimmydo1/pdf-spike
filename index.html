@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>SPIKE-1 · iOS Offline PDF Test</title>
+
+  <!-- PWA / iOS install metadata -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#1F3864" />
+  <!-- iOS standalone install: these are what make "Add to Home Screen" open full-screen (no Safari chrome) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PDF Spike" />
+  <link rel="apple-touch-icon" href="icon-180.png" />
+
+  <style>
+    :root {
+      --navy: #1F3864;
+      --navy-deep: #0b1f3a;
+      --ok: #1e9e5a;
+      --bad: #d5342b;
+      --warn: #d98a00;
+      --ink: #10233f;
+      --paper: #f4f6fa;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      background: var(--navy-deep);
+      color: var(--paper);
+      padding: env(safe-area-inset-top) 14px env(safe-area-inset-bottom);
+      line-height: 1.35;
+    }
+    header { padding: 16px 2px 8px; }
+    h1 { font-size: 20px; margin: 0 0 2px; letter-spacing: .3px; }
+    .sub { font-size: 13px; opacity: .75; margin: 0; }
+
+    .net {
+      display: inline-block; margin-top: 10px; padding: 6px 12px; border-radius: 999px;
+      font-weight: 800; font-size: 14px;
+    }
+    .net.online { background: #123; color: #ff8f87; border: 2px solid var(--bad); }
+    .net.offline { background: #062; color: #b6ffcf; border: 2px solid var(--ok); }
+
+    ol.steps { padding-left: 22px; margin: 14px 0; }
+    ol.steps li { margin: 7px 0; font-size: 15px; }
+    ol.steps b { color: #ffd479; }
+
+    /* THE VERDICT — big enough for a crew member to read aloud */
+    #verdict {
+      margin: 16px 0; padding: 20px 16px; border-radius: 14px;
+      background: #05132a; border: 3px solid #23406e; text-align: center;
+    }
+    #verdict .label { font-size: 12px; letter-spacing: 2px; opacity: .7; text-transform: uppercase; }
+    #verdict .value { font-size: 26px; font-weight: 900; margin-top: 6px; line-height: 1.15; }
+    #verdict.ok .value { color: #57e08c; }
+    #verdict.bad .value { color: #ff7b72; }
+    #verdict.warn .value { color: #ffc14d; }
+    #verdict .note { font-size: 13px; opacity: .8; margin-top: 8px; }
+
+    .facts { font-size: 13px; background: #0a1b34; border-radius: 10px; padding: 10px 12px; margin: 12px 0; }
+    .facts div { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid #14294a; }
+    .facts div:last-child { border-bottom: 0; }
+    .facts .k { opacity: .7; }
+    .facts .v { font-weight: 800; }
+    .v.yes { color: #57e08c; } .v.no { color: #ff7b72; } .v.wait { color: #ffc14d; }
+
+    .panel { margin: 16px 0; }
+    .panel h2 { font-size: 15px; margin: 0 0 6px; }
+    .panel h2 span { font-weight: 400; opacity: .7; font-size: 12px; }
+    .stage {
+      background: #fff; border-radius: 10px; overflow: hidden; height: 40vh; min-height: 240px;
+      border: 3px solid #23406e;
+    }
+    .stage object, .stage iframe, .stage embed { width: 100%; height: 100%; border: 0; display: block; }
+
+    .seenrow { display: flex; gap: 10px; margin-top: 10px; }
+    .seenrow button {
+      flex: 1; padding: 16px 8px; border-radius: 12px; border: 0; font-size: 16px; font-weight: 800;
+      color: #fff;
+    }
+    .btn-yes { background: var(--ok); }
+    .btn-no  { background: var(--bad); }
+    .seenrow button.dim { opacity: .35; }
+
+    .bar { display: flex; gap: 10px; margin: 18px 0 6px; }
+    .bar button {
+      flex: 1; padding: 14px; border-radius: 12px; border: 2px solid #3a5a8f; background: #14294a;
+      color: #fff; font-size: 15px; font-weight: 700;
+    }
+    .primary { background: #ffd479 !important; color: #10233f !important; border-color: #ffd479 !important; }
+    small.hint { display:block; opacity:.6; font-size:12px; margin-top:14px; text-align:center; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SPIKE-1 · Offline PDF Test</h1>
+    <p class="sub">Does a cached PDF show when the phone is offline?</p>
+    <div id="net" class="net online">CHECKING NETWORK…</div>
+  </header>
+
+  <ol class="steps">
+    <li>Step 1 — Stay <b>online</b>. Wait for "PDF cached ✓" below.</li>
+    <li>Step 2 — Turn on <b>Aeroplane Mode</b> (swipe down, tap the plane).</li>
+    <li>Step 3 — Tap <b>Reload</b> below (or close and reopen this app).</li>
+    <li>Step 4 — Look at the two white boxes. Tap what you SEE.</li>
+    <li>Step 5 — Read the big <b>VERDICT</b> back to the team.</li>
+  </ol>
+
+  <div id="verdict" class="warn">
+    <div class="label">Verdict</div>
+    <div class="value" id="verdictText">WAITING…</div>
+    <div class="note" id="verdictNote">Follow the steps above.</div>
+  </div>
+
+  <div class="facts" id="facts">
+    <div><span class="k">Installed as app (standalone)</span><span class="v wait" id="fStandalone">…</span></div>
+    <div><span class="k">Service worker active</span><span class="v wait" id="fSW">…</span></div>
+    <div><span class="k">Network</span><span class="v wait" id="fNet">…</span></div>
+    <div><span class="k">PDF cached ✓</span><span class="v wait" id="fCached">…</span></div>
+    <div><span class="k">PDF bytes readable offline</span><span class="v wait" id="fBytes">…</span></div>
+  </div>
+
+  <div class="bar">
+    <button class="primary" id="reloadBtn">↻ Reload</button>
+    <button id="recacheBtn">Re-cache (online)</button>
+  </div>
+
+  <!-- METHOD A: direct URL. iOS serves ./sample.pdf from the service-worker cache.
+       This is the <object>/<iframe>/<embed> family. -->
+  <div class="panel">
+    <h2>Box A — direct embed <span>(&lt;object&gt; of the cached file URL)</span></h2>
+    <div class="stage" id="stageA"><!-- object injected by JS after offline check --></div>
+    <div class="seenrow">
+      <button class="btn-yes" data-m="A" data-v="yes">A: I SEE the PDF</button>
+      <button class="btn-no"  data-m="A" data-v="no">A: BLANK / grey</button>
+    </div>
+  </div>
+
+  <!-- METHOD B: URL.createObjectURL(blob). This is what the real app would use. -->
+  <div class="panel">
+    <h2>Box B — object-URL <span>(blob from cache → createObjectURL, the real-app path)</span></h2>
+    <div class="stage" id="stageB"><!-- object injected by JS --></div>
+    <div class="seenrow">
+      <button class="btn-yes" data-m="B" data-v="yes">B: I SEE the PDF</button>
+      <button class="btn-no"  data-m="B" data-v="no">B: BLANK / grey</button>
+    </div>
+  </div>
+
+  <small class="hint">Cache name: <code>spike1-ios-pdf-v1</code> — isolated, never touches SiteFlow app data.</small>
+
+  <script>
+    const PDF_URL = './sample.pdf';
+    const EXPECTED_TYPE = 'application/pdf';
+    const seen = { A: null, B: null };   // null = not answered, true/false = tester tap
+    let bytesOK = false, cachedOK = false, isOffline = false;
+
+    const $ = (id) => document.getElementById(id);
+    function setV(el, text, cls) { el.textContent = text; el.className = 'v ' + cls; }
+
+    function isStandalone() {
+      return (window.navigator.standalone === true) ||
+             (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    }
+
+    // --- Register the service worker (own scope) ---
+    async function register() {
+      if (!('serviceWorker' in navigator)) return;
+      try {
+        await navigator.serviceWorker.register('sw.js', { scope: './' });
+        await navigator.serviceWorker.ready;
+      } catch (e) { /* surfaced via facts panel */ }
+    }
+
+    // --- Are we actually offline? Try a real, un-cacheable network hit. ---
+    async function detectOffline() {
+      if (navigator.onLine === false) return true;
+      try {
+        // cache-busted same-origin ping that the SW will try to fetch from network
+        await fetch('ping.txt?_=' + Date.now(), { cache: 'no-store' });
+        return false; // network answered (even a 404 means we reached the server)
+      } catch (_) {
+        return true;  // fetch threw → no network
+      }
+    }
+
+    // --- Is the PDF actually in our cache, and can we read its bytes? ---
+    async function checkCacheAndBytes() {
+      cachedOK = false; bytesOK = false;
+      let blob = null;
+      try {
+        if ('caches' in window) {
+          const c = await caches.open('spike1-ios-pdf-v1');
+          const hit = await c.match(PDF_URL, { ignoreSearch: true }) ||
+                      await c.match(new URL(PDF_URL, location.href).href, { ignoreSearch: true });
+          cachedOK = !!hit;
+        }
+      } catch (_) {}
+      try {
+        // This fetch goes through the SW → served from cache when offline.
+        const res = await fetch(PDF_URL, { cache: 'force-cache' });
+        blob = await res.blob();
+        bytesOK = blob && blob.size > 0 &&
+                  (blob.type === EXPECTED_TYPE || blob.type === '' ) && blob.size > 400;
+      } catch (_) { bytesOK = false; }
+      return blob;
+    }
+
+    // --- Render the two methods ---
+    function renderA() {
+      // Direct URL. <object> with <embed>+link fallback — the tag family iOS may or may not honour.
+      $('stageA').innerHTML =
+        '<object data="' + PDF_URL + '" type="application/pdf">' +
+          '<iframe src="' + PDF_URL + '"></iframe>' +
+        '</object>';
+    }
+    function renderB(blob) {
+      const box = $('stageB');
+      if (!blob) { box.innerHTML = '<div style="color:#a00;padding:14px;font:14px/1.4 sans-serif">No cached bytes to build an object-URL from.</div>'; return; }
+      const url = URL.createObjectURL(blob);
+      box.innerHTML =
+        '<object data="' + url + '" type="application/pdf">' +
+          '<iframe src="' + url + '"></iframe>' +
+        '</object>';
+    }
+
+    function computeVerdict() {
+      const v = $('verdict'), t = $('verdictText'), n = $('verdictNote');
+      const set = (cls, text, note) => { v.className = cls; t.textContent = text; n.textContent = note; };
+
+      if (!isOffline) {
+        set('warn', 'NOT OFFLINE YET', 'Turn on Aeroplane Mode, then tap Reload. Do not read a verdict while online.');
+        return;
+      }
+      if (!bytesOK && !cachedOK) {
+        set('bad', 'SETUP ERROR — PDF NOT CACHED', 'The PDF never cached. Go back online, tap "Re-cache", wait for "PDF cached ✓", then retry.');
+        return;
+      }
+      // Offline + bytes present. Now fold in what the human saw.
+      if (seen.A === null && seen.B === null) {
+        set('warn', 'OFFLINE — NOW LOOK', 'Bytes are cached ✓. Look at Box A and Box B and tap what you see.');
+        return;
+      }
+      const aVis = seen.A === true, bVis = seen.B === true;
+      if (aVis || bVis) {
+        let via = aVis && bVis ? 'direct-embed + object-URL'
+                : bVis ? 'object-URL' : 'direct-embed';
+        set('ok', 'OFFLINE PDF: VISIBLE', 'Rendered via ' + via + '. Read this back: "SPIKE-1 result YES — build the designed cached-PDF path (T8)."');
+        return;
+      }
+      // Both explicitly marked blank.
+      if (seen.A === false && seen.B === false) {
+        set('bad', 'OFFLINE PDF: BLANK', 'Bytes were cached but neither box rendered. Read this back: "SPIKE-1 result NO — build the server PNG fallback (D10b)."');
+        return;
+      }
+      set('warn', 'OFFLINE — ANSWER BOTH', 'Tap what you see for BOTH Box A and Box B to lock the verdict.');
+    }
+
+    function refreshFacts() {
+      setV($('fStandalone'), isStandalone() ? 'YES' : 'NO — open from Home Screen icon', isStandalone() ? 'yes' : 'no');
+      setV($('fNet'), isOffline ? 'OFFLINE ✓' : 'ONLINE', isOffline ? 'yes' : 'no');
+      setV($('fCached'), cachedOK ? 'YES ✓' : 'no', cachedOK ? 'yes' : 'no');
+      setV($('fBytes'), bytesOK ? 'YES ✓' : 'no', bytesOK ? 'yes' : 'no');
+      const net = $('net');
+      net.className = 'net ' + (isOffline ? 'offline' : 'online');
+      net.textContent = isOffline ? 'OFFLINE (aeroplane mode) ✓' : 'ONLINE — network reachable';
+    }
+
+    async function run() {
+      const reg = ('serviceWorker' in navigator) && await navigator.serviceWorker.getRegistration('./');
+      setV($('fSW'), reg && reg.active ? 'YES ✓' : 'starting…', reg && reg.active ? 'yes' : 'wait');
+
+      isOffline = await detectOffline();
+      const blob = await checkCacheAndBytes();
+      refreshFacts();
+      renderA();
+      renderB(blob);
+      computeVerdict();
+    }
+
+    // Tester taps "I see it" / "blank"
+    document.querySelectorAll('.seenrow button').forEach((b) => {
+      b.addEventListener('click', () => {
+        const m = b.dataset.m, val = b.dataset.v === 'yes';
+        seen[m] = val;
+        // visual toggle within the pair
+        b.parentElement.querySelectorAll('button').forEach((x) => x.classList.add('dim'));
+        b.classList.remove('dim');
+        computeVerdict();
+      });
+    });
+
+    $('reloadBtn').addEventListener('click', () => location.reload());
+    $('recacheBtn').addEventListener('click', async () => {
+      try {
+        if ('caches' in window) await caches.delete('spike1-ios-pdf-v1');
+        const reg = await navigator.serviceWorker.getRegistration('./');
+        if (reg) await reg.update();
+      } catch (_) {}
+      setTimeout(() => location.reload(), 600);
+    });
+
+    // Boot
+    register().then(run);
+    // Re-evaluate if the OS flips connectivity while the app is open.
+    window.addEventListener('online', run);
+    window.addEventListener('offline', run);
+  </script>
+</body>
+</html>
